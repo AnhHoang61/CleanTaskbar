@@ -1,0 +1,18 @@
+# Build outputs
+bin/
+obj/
+dist/
+
+# Visual Studio / IDE
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Debug / native artifacts
+*.pdb
+*.obj
+*.exp
+*.lib
+*.ilk
