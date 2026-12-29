@@ -10,7 +10,6 @@
 
 <p align="center"><img src="assets/preview_128.png" width="128" alt="Icon CleanTaskbar 128px"></p>
 
-> **appicon.png** 256px · **appicon.ico** multi-size (16/24/32/48/64/128/256)
 > Nhúng vào exe bằng `ApplicationIcon`; tray icon đọc từ file cùng thư mục, fallback về icon vẽ tay nếu thiếu.
 
 | | |
