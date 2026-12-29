@@ -10,17 +10,6 @@
 
 <p align="center"><img src="assets/preview_128.png" width="128" alt="Icon CleanTaskbar 128px"></p>
 
-> Nhúng vào exe bằng `ApplicationIcon`; tray icon đọc từ file cùng thư mục, fallback về icon vẽ tay nếu thiếu.
-
-| | |
-|---|---|
-| **Nguồn** | [`assets/appicon.png`](assets/appicon.png) 256×256, PNG 32-bit có alpha |
-| **Đóng gói** | [`assets/appicon.ico`](assets/appicon.ico) 37 KB, 7 cỡ trong 1 file |
-| **Nhúng vào exe** | `<ApplicationIcon>` trong `CleanTaskbar.csproj` → taskbar, Alt-Tab, task view |
-| **Tray icon** | `UI/TrayApplicationContext.cs` → `CreateTrayIcon()` đọc `appicon.ico` cạnh exe, 32×32 |
-| **Đăng ký** | `.ico` phải nằm cùng `CleanTaskbar.exe`; thiếu thì fallback icon vẽ tay |
-| **Kèm theo** | `preview_16/24/32/48/64/128/256.png` để xem thử các cỡ |
-
 ## Tính năng
 - Hỗ trợ các chế độ: **Clear** (trong suốt), **Acrylic** (mờ kính), **Blur** (mờ cổ điển), **Opaque** (màu đặc), **Normal** (mặc định Windows).
 - Tự động đổi kiểu Taskbar theo từng màn hình khi có cửa sổ **Maximize**.
