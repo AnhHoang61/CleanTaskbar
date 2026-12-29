@@ -6,8 +6,22 @@
 - `CleanTaskbar.exe`: App quản lý UI System Tray, cài đặt, theo dõi cửa sổ Maximize và áp dụng Win32 `SetWindowCompositionAttribute`.
 - `CleanTaskbarTap.dll`: Native COM XAML TAP DLL gắn qua `InitializeXamlDiagnosticsEx` vào `explorer.exe` để làm trong suốt lớp nền XAML `Taskbar.TaskbarFrame` (`BackgroundFill`, `BackgroundStroke`, `ScreenEdgeStroke`) trên Windows 11, tự động hoàn trả giao diện mặc định khi thoát hoặc tắt app.
 
+## Icon
+
+![Icon CleanTaskbar](assets/preview_128.png)
+
+<sub>appicon.png 256px · appicon.ico multi-size (16/24/32/48/64/128/256) · được nhúng vào exe bằng `ApplicationIcon`, tray icon đọc từ file cùng thư mục, fallback về icon vẽ tay nếu thiếu.</sub>
+
+| | |
+|---|---|
+| **Nguồn** | [`assets/appicon.png`](assets/appicon.png) 256×256, PNG 32-bit có alpha |
+| **Đóng gói** | [`assets/appicon.ico`](assets/appicon.ico) 37 KB, 7 cỡ trong 1 file |
+| **Nhúng vào exe** | `<ApplicationIcon>` trong `CleanTaskbar.csproj` → taskbar, Alt-Tab, task view |
+| **Tray icon** | `UI/TrayApplicationContext.cs` → `CreateTrayIcon()` đọc `appicon.ico` cạnh exe, 32×32 |
+| **Đăng ký** | `.ico` phải nằm cùng `CleanTaskbar.exe`; thiếu thì fallback icon vẽ tay |
+| **Kèm theo** | `preview_16/32/64/128/256.png` để xem thử các cỡ |
+
 ## Tính năng
-- Icon: `assets/appicon.ico` (256px, multi-size) được nhúng vào exe và dùng cho System Tray; chạy `dist/CleanTaskbar.exe` là có icon trong taskbar và Alt-Tab.
 - Hỗ trợ các chế độ: **Clear** (trong suốt), **Acrylic** (mờ kính), **Blur** (mờ cổ điển), **Opaque** (màu đặc), **Normal** (mặc định Windows).
 - Tự động đổi kiểu Taskbar theo từng màn hình khi có cửa sổ **Maximize**.
 - Chỉnh màu RGB & độ trong suốt (Alpha `0–255`) trực tiếp từ giao diện cài đặt.
