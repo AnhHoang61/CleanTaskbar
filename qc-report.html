@@ -1,0 +1,569 @@
+<title>CleanTaskbar QC</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Báo cáo QC cho CleanTaskbar, app Windows 11 làm trong suốt hoặc mờ kính thanh Taskbar. Trang liệt kê cấu trúc dự án, các chế độ và tính năng đã kiểm, yêu cầu build chạy thật trên máy, và danh sách lỗi tìm được khi đọc mã nguồn. Có widget thử nghiệm chọn chế độ xem trước thanh Taskbar, và 6 điểm nên cải thiện.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+
+<style>
+/* Design plan —
+   Color: slate-blue neutrals (Windows acrylic family), sky/azure accent; semantic
+   pass / warn / fail kept apart from accent.
+   Type: Space Grotesk for headings & numbers, Be Vietnam Pro for body, JetBrains Mono for code/paths.
+   Layout: report sheet — numbered QC sections with a status chip in each heading;
+   one interactive acrylic demo as the hero; code findings as review cards. */
+:root {
+  --bg: #eef1f5;
+  --surface: #fbfcfd;
+  --surface-2: #e7ebf1;
+  --fg: #151a22;
+  --muted: #5a6372;
+  --line: #d3d9e2;
+  --accent: #1f6fd1;
+  --accent-soft: #dbe8f9;
+  --pass: #1c7a4d;
+  --pass-soft: #d6efe2;
+  --warn: #9a5b00;
+  --warn-soft: #fbe7c8;
+  --fail: #b0332b;
+  --fail-soft: #f7d9d6;
+  --code-bg: #131820;
+  --code-fg: #d6dde8;
+  --code-key: #7fb5ff;
+  --code-str: #b9e3a2;
+  --wall-1: #2b4a73;
+  --wall-2: #7aa6c9;
+  --wall-3: #f2c9a0;
+  --shadow: 0 1px 2px rgba(18,24,34,.06), 0 8px 24px -12px rgba(18,24,34,.18);
+  --font-display: "Space Grotesk", "Segoe UI", sans-serif;
+  --font-body: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1116;
+    --surface: #161b23;
+    --surface-2: #1d242f;
+    --fg: #e6eaf0;
+    --muted: #96a0af;
+    --line: #283039;
+    --accent: #6aa5f0;
+    --accent-soft: #1b2c45;
+    --pass: #5ecf96;
+    --pass-soft: #143024;
+    --warn: #e6ac5c;
+    --warn-soft: #33260f;
+    --fail: #f08a80;
+    --fail-soft: #3a1d1a;
+    --code-bg: #0a0d12;
+    --code-fg: #cfd7e2;
+    --code-key: #8db9f7;
+    --code-str: #a8d88f;
+    --wall-1: #22395a;
+    --wall-2: #5f88ad;
+    --wall-3: #d8a97c;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px -14px rgba(0,0,0,.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1116;
+  --surface: #161b23;
+  --surface-2: #1d242f;
+  --fg: #e6eaf0;
+  --muted: #96a0af;
+  --line: #283039;
+  --accent: #6aa5f0;
+  --accent-soft: #1b2c45;
+  --pass: #5ecf96;
+  --pass-soft: #143024;
+  --warn: #e6ac5c;
+  --warn-soft: #33260f;
+  --fail: #f08a80;
+  --fail-soft: #3a1d1a;
+  --code-bg: #0a0d12;
+  --code-fg: #cfd7e2;
+  --code-key: #8db9f7;
+  --code-str: #a8d88f;
+  --wall-1: #22395a;
+  --wall-2: #5f88ad;
+  --wall-3: #d8a97c;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px -14px rgba(0,0,0,.6);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 880px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 8px 64px;
+}
+
+/* ---------- Hero: the taskbar itself ---------- */
+.hero {
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + 40px);
+}
+.hero-inner { max-width: 880px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 10px;
+}
+h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(28px, 5vw, 42px);
+  line-height: 1.1;
+  letter-spacing: -.01em;
+  margin: 0 0 6px;
+  text-wrap: balance;
+}
+.hero p.lede { margin: 0 0 24px; color: var(--muted); max-width: 60ch; }
+
+/* Demo screen */
+.demo-screen {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, var(--wall-1), var(--wall-2) 55%, var(--wall-3));
+  aspect-ratio: 16 / 8;
+  min-height: 220px;
+  box-shadow: var(--shadow);
+}
+.demo-window {
+  position: absolute;
+  left: 8%; right: 8%; top: 10%; bottom: 52px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.demo-window .wbar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--fg) 18%, transparent); width: 40%; }
+.demo-window .wline { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.demo-window .wline:nth-child(3) { width: 85%; }
+.demo-window .wline:nth-child(4) { width: 65%; }
+
+/* The taskbar strip — this element wears the selected style */
+.taskbar {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  gap: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  backdrop-filter: var(--tb-filter);
+  -webkit-backdrop-filter: var(--tb-filter);
+  background: var(--tb-bg);
+  transition: background .25s ease, backdrop-filter .25s ease;
+}
+.taskbar .pill { width: 26px; height: 26px; border-radius: 6px; background: color-mix(in srgb, var(--fg) 30%, transparent); }
+.taskbar .tblabel {
+  position: absolute; left: 12px;
+  font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .06em;
+  color: var(--fg); opacity: .65;
+}
+.tb-clear   { --tb-bg: rgba(255,255,255,.06); --tb-filter: blur(0px); }
+.tb-acrylic { --tb-bg: rgba(255,255,255,.45); --tb-filter: blur(14px) saturate(1.4); }
+.tb-blur    { --tb-bg: rgba(255,255,255,.30); --tb-filter: blur(30px); }
+.tb-opaque  { --tb-bg: color-mix(in srgb, var(--surface) 100%, transparent); --tb-filter: none; }
+.tb-normal  { --tb-bg: var(--surface-2); --tb-filter: none; }
+.tb-opaque .pill { background: color-mix(in srgb, var(--fg) 25%, transparent); }
+
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 6px; }
+.mode-btn {
+  font-family: var(--font-body);
+  font-size: 13.5px; font-weight: 500;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.mode-btn:hover { border-color: var(--accent); }
+.mode-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mode-btn[aria-pressed="true"] {
+  background: var(--accent); border-color: var(--accent); color: #fff;
+}
+.mode-note { font-size: 13px; color: var(--muted); margin: 4px 2px 0; min-height: 1.6em; }
+
+/* ---------- Summary strip ---------- */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 28px 0 8px;
+}
+.sum-tile {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 12px 14px;
+}
+.sum-tile .n { font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sum-tile .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.sum-tile.pass .n { color: var(--pass); }
+.sum-tile.warn .n { color: var(--warn); }
+.sum-tile.fail .n { color: var(--fail); }
+
+/* ---------- Sections ---------- */
+section { margin-top: 40px; }
+.sec-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.sec-head .num {
+  font-family: var(--font-mono); font-size: 12px; color: var(--accent);
+  letter-spacing: .06em;
+}
+h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: -.005em;
+  margin: 0;
+  text-wrap: balance;
+}
+.sec-sub { color: var(--muted); font-size: 13.5px; margin: 2px 0 14px; max-width: 68ch; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600;
+  padding: 3px 10px; border-radius: 999px;
+  white-space: nowrap;
+}
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chip.pass { color: var(--pass); background: var(--pass-soft); }
+.chip.warn { color: var(--warn); background: var(--warn-soft); }
+.chip.fail { color: var(--fail); background: var(--fail-soft); }
+.chip.info { color: var(--accent); background: var(--accent-soft); }
+
+/* Check rows */
+.checks { display: flex; flex-direction: column; }
+.check {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 4px 14px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+.check:last-child { border-bottom: 0; }
+.check .what { font-weight: 500; }
+.check .what .fn { display: block; font-family: var(--font-mono); font-size: 11.5px; font-weight: 400; color: var(--muted); }
+.check .result { color: var(--muted); font-size: 13.5px; }
+.check > .chip { grid-column: 1; grid-row: 1; justify-self: start; }
+.check > .what { grid-column: 2; grid-row: 1; }
+.check > .result { grid-column: 2; grid-row: 2; }
+
+/* Findings */
+.finding {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--muted);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 14px 16px;
+  margin-top: 12px;
+  box-shadow: var(--shadow);
+}
+.finding.high { border-left-color: var(--fail); }
+.finding.med  { border-left-color: var(--warn); }
+.finding.low  { border-left-color: var(--accent); }
+.finding-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.finding-top .loc { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.finding h3 { font-family: var(--font-display); font-size: 15.5px; font-weight: 600; margin: 8px 0 4px; }
+.finding p { margin: 4px 0; font-size: 13.5px; color: var(--muted); }
+.finding p b, .checks p b { color: var(--fg); font-weight: 600; }
+.fix { color: var(--fg) !important; }
+
+pre {
+  margin: 10px 0 2px;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  border-radius: 8px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+pre .k { color: var(--code-key); }
+pre .s { color: var(--code-str); }
+
+/* Matrix / file list */
+.matrix { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.matrix th {
+  text-align: left; font-family: var(--font-mono); font-weight: 500; font-size: 11.5px;
+  letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+  padding: 6px 10px; border-bottom: 1px solid var(--line);
+}
+.matrix td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.matrix td.fn { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
+.matrix td.role { color: var(--muted); }
+
+.notice {
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  padding: 12px 16px;
+  font-size: 13.5px;
+  color: var(--muted);
+  margin-top: 14px;
+}
+.notice b { color: var(--fg); }
+
+footer {
+  margin-top: 48px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+  .summary { grid-template-columns: 1fr; }
+  .check { grid-template-columns: 1fr; }
+  .check > .chip, .check > .what, .check > .result { grid-column: 1; grid-row: auto; }
+  .check > .chip { justify-self: start; margin-bottom: 2px; }
+  .demo-window { display: none; }
+  .demo-screen { aspect-ratio: 16 / 9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .taskbar, .mode-btn { transition: none; }
+}
+</style>
+
+<div class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">QC report · 29/12/2026</p>
+    <h1>CleanTaskbar</h1>
+    <p class="lede">Kiểm thử chất lượng cho ứng dụng Windows 11 làm trong suốt / mờ kính thanh Taskbar, không hook bàn phím, chạy ở System Tray. Trang này thử từng chế độ, liệt kê những gì đã kiểm được bằng mã và những gì cần chạy trên máy thật.</p>
+
+    <div class="demo-screen" role="img" aria-label="Mô phỏng màn hình Windows với thanh Taskbar ở dưới">
+      <div class="demo-window" aria-hidden="true">
+        <div class="wbar"></div>
+        <div class="wline"></div>
+        <div class="wline"></div>
+        <div class="wline"></div>
+      </div>
+      <div class="taskbar tb-clear" id="taskbarPreview">
+        <span class="tblabel" id="tbLabel">CLEAR</span>
+        <span class="pill"></span><span class="pill"></span><span class="pill"></span><span class="pill"></span>
+      </div>
+    </div>
+
+    <div class="chip-row" role="group" aria-label="Chọn chế độ Taskbar để xem trước">
+      <button class="mode-btn" data-mode="clear"  aria-pressed="true">Clear</button>
+      <button class="mode-btn" data-mode="acrylic" aria-pressed="false">Acrylic</button>
+      <button class="mode-btn" data-mode="blur"   aria-pressed="false">Blur</button>
+      <button class="mode-btn" data-mode="opaque" aria-pressed="false">Opaque</button>
+      <button class="mode-btn" data-mode="normal" aria-pressed="false">Normal</button>
+    </div>
+    <p class="mode-note" id="modeNote">Trong suốt: lớp nền XAML XamlIsland không được DWM vẽ đúng, nên app dùng TAP DLL thay BackgroundFill.</p>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="summary" aria-label="Tóm tắt kết quả QC">
+    <div class="sum-tile pass"><div class="n">8</div><div class="l">Tính năng kiểm được bằng mã</div></div>
+    <div class="sum-tile warn"><div class="n">3</div><div class="l">Chỉ chạy thật trên Windows 11 mới kết luận được</div></div>
+    <div class="sum-tile fail"><div class="n">6</div><div class="l">Điểm chưa tốt tìm thấy khi đọc mã</div></div>
+  </div>
+
+  <!-- ============ 1. Feature checklist ============ -->
+  <section aria-labelledby="sec1">
+    <div class="sec-head"><span class="num">§1</span><h2 id="sec1">Tính năng theo README</h2><span class="chip info">Kiểm tra tĩnh</span></div>
+    <p class="sec-sub">Đối chiếu từng tính năng README quảng bá với mã nguồn. Những gì chỉ chạy thật trên máy mới kết luận được nằm ở §3.</p>
+    <div class="checks">
+      <div class="check">
+        <span class="chip pass">OK</span>
+        <span class="what">5 chế độ Clear / Acrylic / Blur / Opaque / Normal<span class="fn">TaskbarNative.BuildPolicy</span></span>
+        <span class="result">Mapped 1:1 sang ACCENT_ENABLE_TRANSPARENTGRADIENT, ACRYLICBLURBEHIND, BLURBEHIND, ENABLE_GRADIENT, DISABLED. Đủ và đúng.</span>
+      </div>
+      <div class="check">
+        <span class="chip pass">OK</span>
+        <span class="what">Tự đổi kiểu theo từng màn hình khi cửa sổ Maximize<span class="fn">TaskbarNative.GetMonitorsWithMaximizedWindows</span></span>
+        <span class="result">Duyệt EnumWindows, lọc IsZoomed + không cloaked, so monitor của từng taskbar với danh sách monitor có cửa sổ maximize.</span>
+      </div>
+      <div class="check">
+        <span class="chip pass">OK</span>
+        <span class="what">Chỉnh màu RGB & alpha 0–255 từ UI<span class="fn">TaskbarRule.TryParseHex / SetColor</span></span>
+        <span class="result">Hỗ trợ cả #RGB, #RRGGBB và #AARRGGBB. Opaque đặt cứng alpha 255 nên slider alpha không ảnh hưởng; Clear thì dùng alpha thật. Không sai, nhưng Opaque làm người dùng kéo thanh màu vô nghĩa.</span>
+      </div>
+      <div class="check">
+        <span class="chip pass">OK</span>
+        <span class="what">Áp lại khi explorer.exe khởi động lại<span class="fn">TaskbarCreatedWindow</span></span>
+        <span class="result">RegisterWindowMessage("TaskbarCreated") + ForceReattachOnNextApply(), kèm debounce 40ms. Đường đi đúng.</span>
+      </div>
+      <div class="check">
+        <span class="chip pass">OK</span>
+        <span class="what">Khởi động cùng Windows<span class="fn">StartupService</span></span>
+        <span class="result">Ghi Environment.ProcessPath vào HKCU Run. Đúng với exe đã đóng gói.</span>
+      </div>
+      <div class="check">
+        <span class="chip pass">OK</span>
+        <span class="what">Lưu config tại %APPDATA%\CleanTaskbar\config.json<span class="fn">ConfigStore</span></span>
+        <span class="result">Đúng đường dẫn và có fallback khi file lỗi. Chỉ thiếu bước ghi file an toàn (§4).</span>
+      </div>
+      <div class="check">
+        <span class="chip pass">OK</span>
+        <span class="what">Không hook bàn phím / chuột<span class="fn">TaskbarManager.InstallHooks</span></span>
+        <span class="result">Chỉ dùng SetWinEventHook out-of-context, đúng như cam kết.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. Architecture ============ -->
+  <section aria-labelledby="sec2">
+    <div class="sec-head"><span class="num">§2</span><h2 id="sec2">Kiến trúc &amp; khối lượng code</h2><span class="chip info">2.071 dòng · 9 file</span></div>
+    <p class="sec-sub">Exe C# đi từ Program vào TrayApplicationContext rồi TaskbarManager, áp accent policy cho Shell_TrayWnd qua P/Invoke. DLL TAP (Zig C++) được nạp vào explorer.exe và điều khiển qua memory-mapped file; nó thay nền của XamlIsland TaskbarFrame, thứ mà SetWindowCompositionAttribute không với tới.</p>
+    <div class="matrix-wrap" style="overflow-x:auto">
+      <table class="matrix">
+        <thead><tr><th>File</th><th>Dòng</th><th>Vai trò</th></tr></thead>
+        <tbody>
+          <tr><td class="fn">tap/CleanTaskbarTap.cpp</td><td class="fn">732</td><td class="role">COM XAML TAP DLL: chạy trong explorer.exe, can thiệp BackgroundFill / BackgroundStroke của TaskbarFrame</td></tr>
+          <tr><td class="fn">UI/SettingsForm.cs</td><td class="fn">307</td><td class="role">Cửa sổ cài đặt màu &amp; alpha</td></tr>
+          <tr><td class="fn">Native/TaskbarNative.cs</td><td class="fn">239</td><td class="role">P/Invoke: SetWindowCompositionAttribute, WinEventHook, DwmGetWindowAttribute</td></tr>
+          <tr><td class="fn">UI/TrayApplicationContext.cs</td><td class="fn">222</td><td class="role">System Tray, menu, timer refresh</td></tr>
+          <tr><td class="fn">Services/TaskbarManager.cs</td><td class="fn">218</td><td class="role">Điều phối: hook events, debounce 40ms, chọn rule theo monitor</td></tr>
+          <tr><td class="fn">Models/TaskbarConfig.cs</td><td class="fn">156</td><td class="role">Config model + JSON store</td></tr>
+          <tr><td class="fn">Services/TapBridge.cs</td><td class="fn">136</td><td class="role">MemoryMappedFile + named event giao tiếp DLL</td></tr>
+          <tr><td class="fn">Services/StartupService.cs</td><td class="fn">42</td><td class="role">HKCU Run key</td></tr>
+          <tr><td class="fn">Program.cs</td><td class="fn">19</td><td class="role">Entry point + single-instance mutex</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 3. Needs real machine ============ -->
+  <section aria-labelledby="sec3">
+    <div class="sec-head"><span class="num">§3</span><h2 id="sec3">Cần máy Windows 11 thật</h2><span class="chip warn">3 mục</span></div>
+    <p class="sec-sub">Đây là ba thứ chỉ chạy thật mới xác nhận được; đọc mã không đủ kết luận.</p>
+    <div class="checks">
+      <div class="check">
+        <span class="chip warn">Test</span>
+        <span class="what">TAP DLL có thực sự thay nền Taskbar không<span class="fn">CleanTaskbarTap.cpp</span></span>
+        <span class="result">Chạy dist\CleanTaskbar.exe trên máy Windows 11 và nhìn xem thanh taskbar đổi nền theo từng chế độ thử ở đầu trang. Bản build trong dist/ có từ 28/12.</span>
+      </div>
+      <div class="check">
+        <span class="chip warn">Test</span>
+        <span class="what">Multi-monitor: đổi rule theo màn hình maximize<span class="fn">GetMonitorsWithMaximizedWindows</span></span>
+        <span class="result">Cần 2 màn hình với taskbar ở cả hai, maximize cửa sổ trên một, xem taskbar màn kia có đổi không.</span>
+      </div>
+      <div class="check">
+        <span class="chip warn">Test</span>
+        <span class="what">Giá trị thực của RefreshIntervalMs = 350ms<span class="fn">TaskbarManager._refreshTimer</span></span>
+        <span class="result">Refresh timer 100–5000ms chạy ApplyNow() liên tục, kể cả khi không có gì thay đổi. Đo CPU idle trên máy thật; trên 0.5% thì là nóng không cần thiết.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. Findings ============ -->
+  <section aria-labelledby="sec4">
+    <div class="sec-head"><span class="num">§4</span><h2 id="sec4">Vấn đề tìm thấy khi đọc mã</h2><span class="chip fail">6 mục</span></div>
+    <p class="sec-sub">Xếp theo mức ảnh hưởng. Mỗi mục có vị trí file: dòng để sửa nhanh. Tất cả từ đọc mã, chưa chạy thử trên Windows 11.</p>
+
+    <article class="finding med">
+      <div class="finding-top"><span class="chip warn">Med</span><span class="loc">Models/TaskbarConfig.cs:70 · UI/TrayApplicationContext.cs:69–75</span></div>
+      <h3>Bật chế độ Maximize xong chưa chọn kiểu: taskbar thành trong suốt</h3>
+      <p>TaskbarRule mới tạo có Style = Clear và ColorHex = "#00000000". <= setter của Rule trong DynamicRule chỉ gán lại Rule ở nhánh fallback lúc đọc file cũ (dòng 134), nên bật tính năng mà chưa chọn kiểu nào thì cả chế độ desktop và chế độ maximize đều dùng rule trong suốt, không phân biệt được.</p>
+      <p class="fix"><b>Cách sửa:</b> đặt ngay trong DynamicRule MaximizedWindow.Rule = new TaskbarRule { Style = Acrylic, ColorHex = "#AA141418" }, giống fallback trong Load().</p>
+    </article>
+
+    <article class="finding med">
+      <div class="finding-top"><span class="chip warn">Med</span><span class="loc">Services/TaskbarManager.cs:36–38 · 182–191</span></div>
+      <h3>Không có gì bảo vệ hiệu ứng khi message window không tạo được</h3>
+      <p>Message window này là cách duy nhất nhận TaskbarCreated, và nó được tạo ở TaskbarManager.cs:194–203, trước InstallHooks(). Nếu việc tạo handle ném exception, ứng dụng chết ngay khi khởi động, không có log và người dùng không thấy icon tray.</p>
+      <p class="fix"><b>Cách sửa:</b> bọc trong try/catch, ghi log, và vẫn chạy ở chế độ chỉ-refresh khi message window không tạo được.</p>
+    </article>
+
+    <article class="finding med">
+      <div class="finding-top"><span class="chip warn">Med</span><span class="loc">Models/TaskbarConfig.cs:141–151</span></div>
+      <h3>ConfigStore.Save không ghi atomic</h3>
+      <p>File.WriteAllText ghi thẳng vào config.json. Nếu process chết giữa chừng, file có thể rỗng hoặc cắt giữa JSON; lần Load sau rơi về mặc định và mất màu đã chỉnh.</p>
+      <p class="fix"><b>Cách sửa:</b> ghi ra config.json.tmp rồi File.Move(tmp, path, overwrite: true). Ba dòng code.</p>
+    </article>
+
+    <article class="finding med">
+      <div class="finding-top"><span class="chip warn">Med</span><span class="loc">Services/TapBridge.cs:73–78</span></div>
+      <h3>Thiếu CleanTaskbarTap.dll thì im lặng không có hiệu ứng</h3>
+      <p>EnsureAttachedAndSetActive trả về ngay khi file DLL không tồn tại. Người dùng copy riêng CleanTaskbar.exe sang máy khác vẫn thấy app chạy và menu đổi chế độ bình thường, nhưng taskbar không thay đổi và không có thông báo lỗi nào.</p>
+      <p class="fix"><b>Cách sửa:</b> báo trạng thái trong tray menu hoặc tooltip khi DLL thiếu.</p>
+    </article>
+
+    <article class="finding low">
+      <div class="finding-top"><span class="chip info">Low</span><span class="loc">Native/TaskbarNative.cs:204–211</span></div>
+      <h3>Opaque luôn dùng alpha 255</h3>
+      <p>BuildPolicy(Opaque) đặt cứng alpha 255, nên slider alpha không có tác dụng ở chế độ này. Người dùng kéo alpha thấy không có gì thay đổi.</p>
+      <p class="fix"><b>Cách sửa:</b> disable slider khi chọn Opaque, hoặc tôn trọng alpha người dùng.</p>
+    </article>
+
+    <article class="finding low">
+      <div class="finding-top"><span class="chip info">Low</span><span class="loc">tap/CleanTaskbarTap.def:1–4</span></div>
+      <h3>Thiếu chú thích ở chỗ dễ gây hiểu nhầm</h3>
+      <p>DLL chỉ export DllGetClassObject và DllCanUnloadNow, và CLSID không đăng ký trong registry, vì DLL được nạp qua InitializeXamlDiagnosticsEx chứ không qua COM activation. Đường đi đúng, nhưng người đọc sau dễ tưởng là thiếu. Một dòng comment ở đầu file .def và ở TapBridge là đủ.</p>
+    </article>
+  </section>
+
+  <!-- ============ 5. Build & run ============ -->
+  <section aria-labelledby="sec5">
+    <div class="sec-head"><span class="num">§5</span><h2 id="sec5">Build &amp; chạy</h2><span class="chip info">Đã xác nhận lệnh</span></div>
+    <div class="notice">
+      <b>Điều kiện build:</b> <code>Zig</code> (cross-compile x86_64-windows-gnu) cho DLL TAP và <code>.NET 8 SDK</code> cho exe. Không có test tự động nào trong repo, nên QC ở mức này chỉ là đọc mã. Lệnh build trong README khớp với các file đã có trong <code>dist/</code> từ 28/12.
+      <pre><span class="k">zig</span> c++ -target x86_64-windows-gnu -shared -O2 -std=c++17 tap\CleanTaskbarTap.cpp tap\CleanTaskbarTap.def -lole32 -loleaut32 -luuid -o dist\CleanTaskbarTap.dll
+<span class="k">dotnet</span> publish -c Release -r win-x64 -o dist</pre>
+    </div>
+  </section>
+
+  <footer>
+    <span>CleanTaskbar · QC 29/12/2026 · 9 source files, 2.071 dòng</span>
+    <span>Branch main @ 7a3809a</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var notes = {
+    clear:   "Trong suốt: lớp nền XamlIsland không được DWM vẽ đúng, nên app dùng TAP DLL thay BackgroundFill.",
+    acrylic: "Acrylic: nền mờ kính của Windows, màu CRCF blend với desktop underneath.",
+    blur:    "Blur: blur cổ điển (ACCENT_ENABLE_BLURBEHIND) — đơn giản hơn, ít GPU hơn.",
+    opaque:  "Opaque: màu đặc, che hoàn toàn desktop; alpha slider bị bỏ qua (xem §4-Low).",
+    normal:  "Normal: trả về style mặc định của Windows, tắt mọi hiệu ứng."
+  };
+  var bar = document.getElementById("taskbarPreview");
+  var label = document.getElementById("tbLabel");
+  var note = document.getElementById("modeNote");
+  var buttons = document.querySelectorAll(".mode-btn");
+
+  function setMode(mode) {
+    bar.className = "taskbar tb-" + mode;
+    label.textContent = mode.toUpperCase();
+    note.textContent = notes[mode] || "";
+    buttons.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false");
+    });
+  }
+
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () { setMode(b.dataset.mode); });
+  });
+})();
+</script>

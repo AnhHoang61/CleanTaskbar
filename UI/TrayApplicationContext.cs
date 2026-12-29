@@ -8,6 +8,8 @@ namespace CleanTaskbar.UI;
 
 internal sealed class TrayApplicationContext : ApplicationContext
 {
+    // Loaded from assets/appicon.ico; fallback to the drawn shape if missing.
+    private const string TrayIconResource = "appicon.ico";
     private readonly NotifyIcon _notifyIcon;
     private readonly Icon _trayIcon;
     private readonly IntPtr _trayIconHandle;
@@ -186,6 +188,25 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private static (Icon Icon, IntPtr Handle) CreateTrayIcon()
     {
+        // Prefer the packaged app icon so tray, taskbar and Alt-Tab all match.
+        string? iconPath = Path.Combine(AppContext.BaseDirectory, TrayIconResource);
+        if (!File.Exists(iconPath))
+        {
+            iconPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "assets", TrayIconResource);
+        }
+        if (File.Exists(iconPath))
+        {
+            try
+            {
+                var icon = new Icon(iconPath, new Size(32, 32));
+                return (icon, icon.Handle);
+            }
+            catch
+            {
+                // fall through to drawn icon
+            }
+        }
+
         using var bmp = new Bitmap(32, 32);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
