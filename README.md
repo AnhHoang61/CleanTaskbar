@@ -20,7 +20,7 @@
 | **Nhúng vào exe** | `<ApplicationIcon>` trong `CleanTaskbar.csproj` → taskbar, Alt-Tab, task view |
 | **Tray icon** | `UI/TrayApplicationContext.cs` → `CreateTrayIcon()` đọc `appicon.ico` cạnh exe, 32×32 |
 | **Đăng ký** | `.ico` phải nằm cùng `CleanTaskbar.exe`; thiếu thì fallback icon vẽ tay |
-| **Kèm theo** | `preview_16/32/64/128/256.png` để xem thử các cỡ |
+| **Kèm theo** | `preview_16/24/32/48/64/128/256.png` để xem thử các cỡ |
 
 ## Tính năng
 - Hỗ trợ các chế độ: **Clear** (trong suốt), **Acrylic** (mờ kính), **Blur** (mờ cổ điển), **Opaque** (màu đặc), **Normal** (mặc định Windows).
