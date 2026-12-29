@@ -1,14 +1,12 @@
 # CleanTaskbar
 
+<p align="center"><img src="assets/preview_128.png" width="128" alt="Icon CleanTaskbar 128px"></p>
+
 Ứng dụng gọn nhẹ cho Windows 11 giúp làm trong suốt / mờ kính thanh Taskbar (tương tự TranslucentTB), chạy ở System Tray và **không hook bàn phím/chuột**.
 
 ## Thành phần
 - `CleanTaskbar.exe`: App quản lý UI System Tray, cài đặt, theo dõi cửa sổ Maximize và áp dụng Win32 `SetWindowCompositionAttribute`.
 - `CleanTaskbarTap.dll`: Native COM XAML TAP DLL gắn qua `InitializeXamlDiagnosticsEx` vào `explorer.exe` để làm trong suốt lớp nền XAML `Taskbar.TaskbarFrame` (`BackgroundFill`, `BackgroundStroke`, `ScreenEdgeStroke`) trên Windows 11, tự động hoàn trả giao diện mặc định khi thoát hoặc tắt app.
-
-## Icon
-
-<p align="center"><img src="assets/preview_128.png" width="128" alt="Icon CleanTaskbar 128px"></p>
 
 ## Tính năng
 - Hỗ trợ các chế độ: **Clear** (trong suốt), **Acrylic** (mờ kính), **Blur** (mờ cổ điển), **Opaque** (màu đặc), **Normal** (mặc định Windows).
